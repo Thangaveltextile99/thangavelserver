@@ -90,22 +90,27 @@ class OrdersService {
   async create(dto: CreateOrderDto) {
     const order = await this.model.create(dto);
 
-    this.mail.sendOrderEnquiry({
-      customerName: order.customerName,
-      phone: order.phone,
-      email: order.email,
-      productName: order.productName,
-      productSlug: order.productSlug,
-      color: order.color,
-      size: order.size,
-      quantity: order.quantity,
-      message: order.message,
-      source: order.source,
-    }).catch((error) => {
+    // Await the email: on serverless hosts (e.g. Vercel) the function is frozen
+    // as soon as the response is sent, so a fire-and-forget send never completes.
+    // A failed email is logged but does not fail the order, which is already saved.
+    try {
+      await this.mail.sendOrderEnquiry({
+        customerName: order.customerName,
+        phone: order.phone,
+        email: order.email,
+        productName: order.productName,
+        productSlug: order.productSlug,
+        color: order.color,
+        size: order.size,
+        quantity: order.quantity,
+        message: order.message,
+        source: order.source,
+      });
+    } catch (error: any) {
       this.logger.error(
         `Order ${order.id} saved, but enquiry email failed: ${error?.message || error}`,
       );
-    });
+    }
 
     return order;
   }
