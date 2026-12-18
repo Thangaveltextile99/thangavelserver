@@ -16,6 +16,10 @@ export class MailService {
       this.config.get<string>('CONTACT_EMAIL') ||
       this.config.get<string>('ADMIN_EMAIL') ||
       'info@thangaveltextile.in';
+
+    if (!this.config.get<string>('RESEND_API_KEY')) {
+      this.logger.warn('RESEND_API_KEY is not set — no emails will be sent.');
+    }
   }
 
   async sendOtp(to: string, otp: string): Promise<void> {
@@ -71,8 +75,11 @@ export class MailService {
       ['Source', input.source || 'contact_form'],
     ];
 
-    const { error } = await this.resend.emails.send({
-      from: this.from,
+    // Show "New Enquiry Order" as the sender name instead of the bare address.
+    const fromAddress = this.from.match(/<([^>]+)>/)?.[1] || this.from;
+
+    const { data, error } = await this.resend.emails.send({
+      from: `New Enquiry Order <${fromAddress}>`,
       to: this.contactTo,
       replyTo: input.email || undefined,
       subject: `New enquiry from ${input.customerName}`,
@@ -103,5 +110,7 @@ export class MailService {
       this.logger.error(`Failed to send enquiry email: ${JSON.stringify(error)}`);
       throw new Error('Failed to send enquiry email');
     }
+
+    this.logger.log(`Enquiry email sent to ${this.contactTo} (id: ${data?.id})`);
   }
 }
